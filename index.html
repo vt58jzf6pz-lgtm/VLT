@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VLT // 3" />
+  <title>VLT // 3 — Приватный круг</title>
+  <!-- Встроенная минималистичная чёрная иконка приложения (favicon + apple-touch-icon) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2307080b'/%3E%3Cpath d='M16 18L32 46L48 18' stroke='%23f5f7fa' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='32' cy='18' r='4.2' fill='%23f5f7fa'/%3E%3Ccircle cx='19' cy='44' r='2.8' fill='%2394a3b8'/%3E%3Ccircle cx='45' cy='44' r='2.8' fill='%2394a3b8'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2307080b'/%3E%3Cpath d='M16 18L32 46L48 18' stroke='%23f5f7fa' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='32' cy='18' r='4.2' fill='%23f5f7fa'/%3E%3Ccircle cx='19' cy='44' r='2.8' fill='%2394a3b8'/%3E%3Ccircle cx='45' cy='44' r='2.8' fill='%2394a3b8'/%3E%3C/svg%3E"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            void: {
+              950: '#07080b',
+              900: '#0c0e14',
+              850: '#12151e',
+              800: '#181c28',
+              750: '#1f2434',
+              700: '#282e42'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --motion-duration: 340ms;
+      --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --accent: #e2e8f0;
+      --accent-ink: #07080b;
+      --bubble-radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #07080b;
+      color: #f1f5f9;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* Плавный скролл без тяжёлых фильтров внутри списка */
+    .scroll-lane {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+    }
+    .scroll-lane::-webkit-scrollbar {
+      width: 5px;
+    }
+    .scroll-lane::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scroll-lane::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 9999px;
+    }
+
+    /* GPU-ускоренное появление сообщений (только transform и opacity) */
+    @keyframes msgSlideIn {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    .msg-item {
+      animation: msgSlideIn var(--motion-duration) var(--motion-ease) both;
+      will-change: transform, opacity;
+    }
+
+    /* Лёгкий пульс индикатора набора текста через opacity и transform */
+    @keyframes dotWave {
+      0%, 70%, 100% {
+        opacity: 0.35;
+        transform: translate3d(0, 0, 0);
+      }
+      35% {
+        opacity: 1;
+        transform: translate3d(0, -3px, 0);
+      }
+    }
+
+    .wave-dot {
+      animation: dotWave 1.25s infinite ease-in-out;
+      will-change: transform, opacity;
+    }
+    .wave-dot:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+    .wave-dot:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+
+    /* Тактильный отклик только на transform и opacity */
+    .tap-btn {
+      transition: transform 160ms var(--motion-ease), opacity 160ms var(--motion-ease);
+      will-change: transform;
+    }
+    .tap-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Адаптация ритма под платформу */
+    body[data-platform="ios"] .panel-shell {
+      border-radius: 28px;
+    }
+    body[data-platform="android"] .panel-shell {
+      border-radius: 22px;
+    }
+
+    /* Режим снижения движения */
+    body[data-reduced-motion="true"],
+    body[data-reduced-motion="true"] * {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+
+    /* Фиксированная верхняя/нижняя панель с точечным blur */
+    .top-bar-blur {
+      background: rgba(12, 14, 20, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+  </style>
+</head>
+<body data-platform="ios" data-reduced-motion="false" class="bg-void-950 text-slate-100 antialiased select-none sm:select-auto">
+
+  <!-- Шторка приватности при сворачивании вкладки -->
+  <div
+    id="privacyCurtain"
+    class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-void-950/95 px-6 text-center"
+  >
+    <div class="w-16 h-16 rounded-2xl bg-void-850 border border-white/15 flex items-center justify-center mb-4">
+      <svg class="w-7 h-7 text-slate-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="11" width="18" height="11" rx="3" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+    </div>
+    <p class="text-sm font-semibold text-white">VLT // 3 — Содержимое скрыто</p>
+    <p class="text-xs text-slate-400 mt-1">Экран закрыт при потере фокуса окна</p>
+  </div>
+
+  <!-- Экран блокировки PIN-кодом -->
+  <div
+    id="lockScreen"
+    class="fixed inset-0 z-40 hidden flex-col items-center justify-between py-10 px-6 bg-void-950"
+  >
+    <div class="flex flex-col items-center text-center mt-2">
+      <div class="w-18 h-18 w-[72px] h-[72px] rounded-[20px] bg-black border border-white/15 flex items-center justify-center mb-4">
+        <svg class="w-10 h-10 text-white" viewBox="0 0 64 64" fill="none">
+          <path d="M16 18L32 46L48 18" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="32" cy="18" r="4" fill="currentColor"/>
+          <circle cx="19" cy="44" r="2.6" fill="currentColor" fill-opacity="0.65"/>
+          <circle cx="45" cy="44" r="2.6" fill="currentColor" fill-opacity="0.65"/>
+        </svg>
+      </div>
+      <span class="text-[11px] font-mono uppercase tracking-widest text-slate-400">VLT // 3 · ЗАЩИТА ВХОДА</span>
+      <h1 class="text-lg font-semibold text-white mt-1">Введите PIN-код</h1>
+      <p class="text-xs text-slate-400 mt-1">Код по умолчанию: <span class="font-mono text-slate-200">2026</span></p>
+    </div>
+
+    <div class="flex flex-col items-center gap-5 w-full max-w-xs">
+      <div id="pinDots" class="flex items-center gap-4">
+        <span class="w-3.5 h-3.5 rounded-full border border-slate-500 transition-transform duration-150"></span>
+        <span class="w-3.5 h-3.5 rounded-full border border-slate-500 transition-transform duration-150"></span>
+        <span class="w-3.5 h-3.5 rounded-full border border-slate-500 transition-transform duration-150"></span>
+        <span class="w-3.5 h-3.5 rounded-full border border-slate-500 transition-transform duration-150"></span>
+      </div>
+      <p id="pinMessage" class="h-4 text-xs text-rose-400 font-medium"></p>
+
+      <div class="grid grid-cols-3 gap-3 w-full">
+        <button type="button" data-digit="1" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">1</button>
+        <button type="button" data-digit="2" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">2</button>
+        <button type="button" data-digit="3" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">3</button>
+        <button type="button" data-digit="4" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">4</button>
+        <button type="button" data-digit="5" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">5</button>
+        <button type="button" data-digit="6" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">6</button>
+        <button type="button" data-digit="7" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">7</button>
+        <button type="button" data-digit="8" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">8</button>
+        <button type="button" data-digit="9" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">9</button>
+        <button type="button" id="pinClearBtn" class="h-14 rounded-2xl bg-void-900 hover:bg-void-850 border border-white/[0.07] text-xs font-medium text-slate-400 tap-btn">Сброс</button>
+        <button type="button" data-digit="0" class="pin-digit h-14 rounded-2xl bg-void-850 hover:bg-void-800 border border-white/10 text-lg font-medium text-white tap-btn">0</button>
+        <button type="button" id="pinDelBtn" aria-label="Удалить цифру" class="h-14 rounded-2xl bg-void-900 hover:bg-void-850 border border-white/[0.07] text-slate-300 flex items-center justify-center tap-btn">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+            <path d="m18 9-6 6" />
+            <path d="m12 9 6 6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <span class="text-[11px] font-mono text-slate-500">LOCAL LOCK · NO EXTERNAL SERVERS</span>
+  </div>
+
+  <!-- Основной каркас приложения -->
+  <div class="h-full w-full flex items-center justify-center p-0 sm:p-3 lg:p-5">
+    <div class="panel-shell w-full max-w-6xl h-full sm:h-[92dvh] sm:max-h-[900px] bg-void-900 border-0 sm:border sm:border-white/[0.08] overflow-hidden grid grid-cols-1 md:grid-cols-[330px_1fr]">
+
+      <!-- ЛЕВАЯ КОЛОНКА: Круг друзей, комнаты и быстрые действия -->
+      <aside id="sidebarView" class="flex flex-col h-full bg-void-900 border-r border-white/[0.07] min-h-0">
+        <!-- Верхняя шапка с минималистичной чёрной иконкой VLT // 3 -->
+        <div class="px-4 pt-4 pb-3.5 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <button
+              id="brandBtn"
+              type="button"
+              title="Статус шифрования и ключа комнаты"
+              class="w-11 h-11 rounded-[14px] bg-black border border-white/15 flex items-center justify-center shrink-0 tap-btn"
+            >
+              <svg class="w-6 h-6 text-white" viewBox="0 0 64 64" fill="none">
+                <path d="M16 18L32 46L48 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="18" r="4.2" fill="currentColor"/>
+                <circle cx="19" cy="44" r="2.7" fill="currentColor" fill-opacity="0.65"/>
+                <circle cx="45" cy="44" r="2.7" fill="currentColor" fill-opacity="0.65"/>
+              </svg>
+            </button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-[15px] tracking-tight text-white">VLT // 3</span>
+                <span id="platformChip" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-void-800 text-slate-300 border border-white/10">iOS</span>
+              </div>
+              <p id="syncStatusSub" class="text-[11px] text-slate-400 truncate mt-0.5">Синхронизация готова</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="lockBtn"
+              type="button"
+              title="Заблокировать экран"
+              class="w-9 h-9 rounded-xl bg-void-850 hover:bg-void-800 border border-white/[0.08] flex items-center justify-center text-slate-300 tap-btn"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="11" width="18" height="11" rx="2.5" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </button>
+            <button
+              id="openSettingsBtn"
+              type="button"
+              title="Настройки"
+              class="w-9 h-9 rounded-xl bg-void-850 hover:bg-void-800 border border-white/[0.08] flex items-center justify-center text-slate-300 tap-btn"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Выбор активного отправителя (Я / Друг 1 / Друг 2) для проверки диалогов -->
+        <div class="px-4 py-3 border-b border-white/[0.06] bg-void-950/50 shrink-0">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Активный профиль</span>
+            <span id="cryptoBadge" class="text-[10px] font-mono text-emerald-400">AES-GCM</span>
+          </div>
+          <div id="actorSwitcher" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- Список комнат (Трио + личные ветки) -->
+        <div id="roomsContainer" class="flex-1 scroll-lane px-3 py-3 space-y-1.5 min-h-0"></div>
+
+        <!-- Нижняя строка: таймер автоудаления и подключение по коду -->
+        <div class="p-3 border-t border-white/[0.07] bg-void-950/70 flex items-center justify-between gap-2 shrink-0">
+          <button
+            id="cycleTtlBtn"
+            type="button"
+            class="flex-1 px-3 py-2 rounded-xl bg-void-850 hover:bg-void-800 border border-white/[0.08] text-left tap-btn"
+          >
+            <span class="block text-[10px] uppercase tracking-wider text-slate-400">Автоудаление</span>
+            <span id="ttlLabel" class="text-xs font-medium text-slate-100">Выкл</span>
+          </button>
+
+          <button
+            id="openSyncModalBtn"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-void-850 hover:bg-void-800 border border-white/[0.08] text-xs font-medium text-slate-100 tap-btn shrink-0"
+          >
+            Связь / Код
+          </button>
+        </div>
+      </aside>
+
+      <!-- ПРАВАЯ КОЛОНКА: Активный чат -->
+      <main id="chatView" class="hidden md:flex flex-col h-full bg-void-950/60 min-h-0">
+        <!-- Верхняя панель чата -->
+        <header class="top-bar-blur border-b border-white/[0.07] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <button
+              id="backToRoomsBtn"
+              type="button"
+              aria-label="Назад к чатам"
+              class="md:hidden w-9 h-9 rounded-xl bg-void-850 hover:bg-void-800 border border-white/10 flex items-center justify-center text-slate-200 tap-btn shrink-0"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+
+            <div id="roomAvatar" class="w-10 h-10 rounded-xl bg-void-800 border border-white/15 flex items-center justify-center text-sm font-semibold text-white shrink-0">
+              3
+            </div>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="roomTitle" class="text-[15px] font-semibold text-white truncate">Трио · Круг</h2>
+                <span id="roomCodePill" class="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-void-850 text-slate-300 border border-white/10">
+                  КОД: VLT-808
+                </span>
+              </div>
+              <p id="roomSubtitle" class="text-xs text-slate-400 truncate">Я, Друг 1 и Друг 2 · зашифрованная комната</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="simulateFriendBtn"
+              type="button"
+              class="px-3 py-2 rounded-xl bg-void-850 hover:bg-void-800 border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 tap-btn"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Тест ответа</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Лента сообщений -->
+        <div id="messagesList" class="flex-1 scroll-lane px-4 sm:px-6 py-4 space-y-3.5 min-h-0"></div>
+
+        <!-- Индикатор печати друга -->
+        <div id="typingBar" class="hidden px-4 sm:px-6 pb-1.5 shrink-0">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-void-850 border border-white/10 text-xs text-slate-300">
+            <span id="typingName" class="font-medium">Друг 1</span>
+            <span>печатает</span>
+            <span class="flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-300 wave-dot"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-300 wave-dot"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-300 wave-dot"></span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Строка быстрых реакций -->
+        <div class="px-4 sm:px-6 pt-1 pb-2 flex items-center gap-1.5 shrink-0">
+          <button type="button" data-react="🔥" class="quick-react px-2.5 py-1 rounded-lg bg-void-850 hover:bg-void-800 border border-white/[0.08] text-xs tap-btn">🔥</button>
+          <button type="button" data-react="🖤" class="quick-react px-2.5 py-1 rounded-lg bg-void-850 hover:bg-void-800 border border-white/[0.08] text-xs tap-btn">🖤</button>
+          <button type="button" data-react="⚡" class="quick-react px-2.5 py-1 rounded-lg bg-void-850 hover:bg-void-800 border border-white/[0.08] text-xs tap-btn">⚡</button>
+          <button type="button" data-react="👍" class="quick-react px-2.5 py-1 rounded-lg bg-void-850 hover:bg-void-800 border border-white/[0.08] text-xs tap-btn">👍</button>
+          <span class="text-[11px] text-slate-500 ml-1 truncate">Нажмите на сообщение для реакции</span>
+        </div>
+
+        <!-- Панель ввода сообщения -->
+        <form id="composerForm" class="top-bar-blur border-t border-white/[0.07] px-3.5 sm:px-5 py-3 flex items-end gap-2 shrink-0">
+          <div class="flex-1 bg-void-850 border border-white/10 focus-within:border-white/25 rounded-2xl px-3.5 py-2 flex items-center">
+            <textarea
+              id="composerInput"
+              rows="1"
+              placeholder="Написать сообщение..."
+              class="w-full bg-transparent text-sm text-white placeholder-slate-500 resize-none focus:outline-none max-h-28 leading-relaxed"
+            ></textarea>
+          </div>
+          <button
+            id="sendMessageBtn"
+            type="submit"
+            class="h-11 px-4 rounded-2xl bg-slate-100 hover:bg-white text-void-950 font-medium text-sm flex items-center justify-center tap-btn shrink-0"
+          >
+            Отправить
+          </button>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно настроек (плавность, платформа, скругления, приватность) -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75">
+    <div class="panel-shell w-full max-w-lg max-h-[88dvh] bg-void-900 border border-white/12 flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-semibold text-white">Настройки интерфейса</h3>
+          <p class="text-xs text-slate-400">Плавность, платформа iOS / Android и защита</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="w-9 h-9 rounded-xl bg-void-850 hover:bg-void-800 border border-white/10 flex items-center justify-center text-slate-300 tap-btn">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 scroll-lane space-y-5">
+        <!-- Режим плавности -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Ритм анимаций</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-motion="ultra120" class="motion-choice p-3 rounded-xl bg-void-850 border border-white/25 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">120Hz Ultra</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">Мягкий ход</span>
+            </button>
+            <button type="button" data-motion="snappy" class="motion-choice p-3 rounded-xl bg-void-850 border border-white/10 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">Snappy</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">Быстрый отклик</span>
+            </button>
+            <button type="button" data-motion="calm" class="motion-choice p-3 rounded-xl bg-void-850 border border-white/10 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">Calm</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">Спокойный дрейф</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Выбор платформы iOS / Android / Auto -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Профиль устройства</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-platform="ios" class="platform-choice p-3 rounded-xl bg-void-850 border border-white/25 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">iOS</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">«На экран Домой»</span>
+            </button>
+            <button type="button" data-platform="android" class="platform-choice p-3 rounded-xl bg-void-850 border border-white/10 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">Android</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">«Добавить на экран»</span>
+            </button>
+            <button type="button" data-platform="auto" class="platform-choice p-3 rounded-xl bg-void-850 border border-white/10 text-left tap-btn">
+              <span class="block text-xs font-semibold text-white">Auto</span>
+              <span class="block text-[11px] text-slate-400 mt-0.5">По системе</span>
+            </button>
+          </div>
+          <p id="installHintText" class="text-xs text-slate-400 mt-2 bg-void-950/70 p-3 rounded-xl border border-white/[0.06]">
+            На iPhone в Safari нажмите «Поделиться» → «На экран „Домой“», чтобы открыть VLT // 3 с чёрной иконкой как отдельное приложение.
+          </p>
+        </div>
+
+        <!-- Скругление сообщений -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Скругление пузырей</span>
+            <span id="radiusLabel" class="text-xs font-mono text-slate-200">20px</span>
+          </div>
+          <input id="radiusSlider" type="range" min="12" max="26" value="20" class="w-full accent-slate-100 cursor-pointer" />
+        </div>
+
+        <!-- Переключатели защиты -->
+        <div class="space-y-2.5">
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Приватность и движение</span>
+
+          <label class="flex items-center justify-between p-3 rounded-xl bg-void-850 border border-white/[0.08] cursor-pointer">
+            <div>
+              <span class="block text-xs font-medium text-white">Шторка при сворачивании</span>
+              <span class="block text-[11px] text-slate-400">Скрывать экран при переходе в другую вкладку</span>
+            </div>
+            <input id="prefCurtain" type="checkbox" checked class="w-4 h-4 accent-slate-100" />
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-xl bg-void-850 border border-white/[0.08] cursor-pointer">
+            <div>
+              <span class="block text-xs font-medium text-white">PIN-код при запуске</span>
+              <span class="block text-[11px] text-slate-400">Запрашивать 4-значный код (2026)</span>
+            </div>
+            <input id="prefPin" type="checkbox" class="w-4 h-4 accent-slate-100" />
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-xl bg-void-850 border border-white/[0.08] cursor-pointer">
+            <div>
+              <span class="block text-xs font-medium text-white">Уменьшить движение</span>
+              <span class="block text-[11px] text-slate-400">Минимум анимаций для максимальной экономии батареи</span>
+            </div>
+            <input id="prefReducedMotion" type="checkbox" class="w-4 h-4 accent-slate-100" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно синхронизации, кода комнаты и ключа шифрования -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75">
+    <div class="panel-shell w-full max-w-md bg-void-900 border border-white/12 p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">Связь круга и шифрование</h3>
+          <p class="text-xs text-slate-400">Общий код комнаты и ключ шифрования сообщений</p>
+        </div>
+        <button id="closeSyncModalBtn" type="button" class="w-9 h-9 rounded-xl bg-void-850 hover:bg-void-800 border border-white/10 flex items-center justify-center text-slate-300 tap-btn">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="roomCodeInput" class="block text-xs text-slate-400 mb-1">Код общей комнаты (для друзей)</label>
+          <input
+            id="roomCodeInput"
+            type="text"
+            maxlength="24"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void-850 border border-white/10 text-sm font-mono text-white focus:outline-none focus:border-white/30"
+          />
+        </div>
+
+        <div>
+          <label for="roomKeyInput" class="block text-xs text-slate-400 mb-1">Секретный ключ комнаты (AES-GCM)</label>
+          <input
+            id="roomKeyInput"
+            type="password"
+            maxlength="64"
+            placeholder="Введите общий ключ для троих..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-void-850 border border-white/10 text-sm font-mono text-white focus:outline-none focus:border-white/30"
+          />
+        </div>
+
+        <div class="p-3 rounded-xl bg-void-950/80 border border-white/[0.07] text-xs text-slate-400 space-y-1">
+          <p id="channelInfoText" class="text-slate-200 font-medium">Канал: BroadcastChannel + локальная проверка шифра</p>
+          <p>Сообщения шифруются перед передачей между вкладками/устройствами. При открытии GitHub Pages на разных устройствах добавление внешнего signaling/WebRTC-сервера позволит связывать устройства в разных сетях.</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="testCryptoBtn" type="button" class="px-3.5 py-2 rounded-xl bg-void-850 hover:bg-void-800 border border-white/10 text-xs font-medium text-slate-200 tap-btn">
+            Проверить шифр
+          </button>
+          <button id="saveSyncBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-white text-void-950 text-xs font-semibold tap-btn">
+            Применить
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Компактное уведомление без alert() -->
+  <div
+    id="toastBox"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 px-4 py-2 rounded-xl bg-void-800 border border-white/15 text-xs font-medium text-white"
+  ></div>
+
+  <script>
+    /**
+     * VLT // 3 — Приватный мессенджер для троих (Я, Друг 1, Друг 2)
+     * Без бесконечных фоновых анимаций, с безопасным хранилищем, шифрованием и синхронизацией.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'vlt3_state_v2';
+      const DEFAULT_PIN = '2026';
+      const TTL_STEPS = [
+        { seconds: 0, label: 'Выкл' },
+        { seconds: 10, label: '10 сек' },
+        { seconds: 60, label: '1 мин' },
+        { seconds: 300, label: '5 мин' }
+      ];
+
+      // Безопасная обёртка над localStorage для приватного режима браузера
+      const safeStorage = {
+        get(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (_) {
+            return null;
+          }
+        },
+        set(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch (_) {
+            // Игнорируем ошибку квоты или приватного режима
+          }
+        }
+      };
+
+      function createInitialState() {
+        const now = Date.now();
+        return {
+          activeActorId: 'me',
+          activeRoomId: 'trio',
+          roomCode: 'VLT-808',
+          roomSecret: 'vlt-circle-key-2026',
+          ttlIndex: 0,
+          motion: 'ultra120',
+          platformMode: 'ios',
+          bubbleRadius: 20,
+          curtainEnabled: true,
+          pinEnabled: false,
+          reducedMotion: false,
+          pinBuffer: '',
+          members: [
+            { id: 'me', name: 'Я', role: 'Участник круга', tag: 'ME' },
+            { id: 'friend1', name: 'Друг 1', role: 'Участник круга', tag: 'D1' },
+            { id: 'friend2', name: 'Друг 2', role: 'Участник круга', tag: 'D2' }
+          ],
+          rooms: {
+            trio: {
+              id: 'trio',
+              title: 'Трио · Круг',
+              avatar: '3',
+              subtitle: 'Я, Друг 1 и Друг 2 · общий канал',
+              unread: 0,
+              messages: [
+                {
+                  id: 'init-1',
+                  senderId: 'friend1',
+                  text: 'Собрал чистый круг на троих. Скролл без лишних эффектов, всё работает быстро.',
+                  time: formatClock(now - 180000),
+                  expiresAt: null,
+                  reactions: ['🔥']
+                },
+                {
+                  id: 'init-2',
+                  senderId: 'friend2',
+                  text: 'Отлично. Можно переключать активный профиль сверху, чтобы проверить диалог втроём.',
+                  time: formatClock(now - 120000),
+                  expiresAt: null,
+                  reactions: ['🖤']
+                },
+                {
+                  id: 'init-3',
+                  senderId: 'me',
+                  text: 'Погнали. Настраиваем таймер автоудаления или открываем личные ветки при необходимости.',
+                  time: formatClock(now - 60000),
+                  expiresAt: null,
+                  reactions: []
+                }
+              ]
+            },
+            dm_friend1: {
+              id: 'dm_friend1',
+              title: 'Друг 1',
+              avatar: 'Д1',
+              subtitle: 'Личная ветка · только двое',
+              unread: 0,
+              messages: [
+                {
+                  id: 'dm1-1',
+                  senderId: 'friend1',
+                  text: 'Личная ветка готова. Всё остаётся внутри нашей комнаты.',
+                  time: formatClock(now - 240000),
+                  expiresAt: null,
+                  reactions: []
+                }
+              ]
+            },
+            dm_friend2: {
+              id: 'dm_friend2',
+              title: 'Друг 2',
+              avatar: 'Д2',
+              subtitle: 'Личная ветка · только двое',
+              unread: 0,
+              messages: [
+                {
+                  id: 'dm2-1',
+                  senderId: 'friend2',
+                  text: 'На связи, пиши сюда, если нужно обсудить что-то отдельно.',
+                  time: formatClock(now - 90000),
+                  expiresAt: null,
+                  reactions: []
+                }
+              ]
+            }
+          }
+        };
+      }
+
+      let state = loadState();
+      let syncChannel = null;
+      let peerConnection = null;
+      let toastTimer = null;
+
+      function loadState() {
+        const fallback = createInitialState();
+        const raw = safeStorage.get(STORAGE_KEY);
+        if (!raw) return fallback;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.rooms || !parsed.members) return fallback;
+          return {
+            ...fallback,
+            ...parsed,
+            pinBuffer: '',
+            rooms: {
+              trio: { ...fallback.rooms.trio, ...(parsed.rooms.trio || {}) },
+              dm_friend1: { ...fallback.rooms.dm_friend1, ...(parsed.rooms.dm_friend1 || {}) },
+              dm_friend2: { ...fallback.rooms.dm_friend2, ...(parsed.rooms.dm_friend2 || {}) }
+            }
+          };
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function persistState() {
+        const snapshot = {
+          activeActorId: state.activeActorId,
+          activeRoomId: state.activeRoomId,
+          roomCode: state.roomCode,
+          roomSecret: state.roomSecret,
+          ttlIndex: state.ttlIndex,
+          motion: state.motion,
+          platformMode: state.platformMode,
+          bubbleRadius: state.bubbleRadius,
+          curtainEnabled: state.curtainEnabled,
+          pinEnabled: state.pinEnabled,
+          reducedMotion: state.reducedMotion,
+          members: state.members,
+          rooms: state.rooms
+        };
+        safeStorage.set(STORAGE_KEY, JSON.stringify(snapshot));
+      }
+
+      function formatClock(ts) {
+        return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function getMember(id) {
+        return state.members.find((m) => m.id === id) || state.members[0];
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        box.textContent = msg;
+        box.classList.remove('opacity-0', 'translate-y-2');
+        box.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.remove('opacity-100', 'translate-y-0');
+          box.classList.add('opacity-0', 'translate-y-2');
+        }, 2200);
+      }
+
+      // Шифрование и расшифровка текста через Web Crypto AES-GCM с безопасным fallback
+      async function deriveAesKey(secret, saltText) {
+        if (!window.crypto || !window.crypto.subtle) return null;
+        const enc = new TextEncoder();
+        const keyMaterial = await window.crypto.subtle.importKey(
+          'raw',
+          enc.encode(secret || 'default-vlt-key'),
+          'PBKDF2',
+          false,
+          ['deriveKey']
+        );
+        return window.crypto.subtle.deriveKey(
+          {
+            name: 'PBKDF2',
+            salt: enc.encode(saltText || 'VLT-808'),
+            iterations: 50000,
+            hash: 'SHA-256'
+          },
+          keyMaterial,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptPayload(plainText) {
+        try {
+          const key = await deriveAesKey(state.roomSecret, state.roomCode);
+          if (key) {
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const enc = new TextEncoder();
+            const cipherBuf = await window.crypto.subtle.encrypt(
+              { name: 'AES-GCM', iv },
+              key,
+              enc.encode(plainText)
+            );
+            return {
+              alg: 'AES-GCM',
+              iv: Array.from(iv),
+              data: Array.from(new Uint8Array(cipherBuf))
+            };
+          }
+        } catch (_) {
+          // Переходим к резервному кодированию
+        }
+        const bytes = new TextEncoder().encode(plainText);
+        const keyBytes = new TextEncoder().encode(state.roomSecret || 'vlt');
+        const xored = bytes.map((b, i) => b ^ keyBytes[i % keyBytes.length]);
+        return {
+          alg: 'XOR-FALLBACK',
+          data: Array.from(xored)
+        };
+      }
+
+      async function decryptPayload(packet) {
+        if (!packet || typeof packet !== 'object') return '';
+        try {
+          if (packet.alg === 'AES-GCM' && window.crypto && window.crypto.subtle) {
+            const key = await deriveAesKey(state.roomSecret, state.roomCode);
+            if (key) {
+              const iv = new Uint8Array(packet.iv);
+              const cipher = new Uint8Array(packet.data);
+              const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+              return new TextDecoder().decode(plainBuf);
+            }
+          }
+          if (packet.alg === 'XOR-FALLBACK') {
+            const xored = new Uint8Array(packet.data);
+            const keyBytes = new TextEncoder().encode(state.roomSecret || 'vlt');
+            const restored = xored.map((b, i) => b ^ keyBytes[i % keyBytes.length]);
+            return new TextDecoder().decode(restored);
+          }
+        } catch (_) {
+          return '[Не удалось расшифровать с текущим ключом]';
+        }
+        return '';
+      }
+
+      // Синхронизация между вкладками/окнами через BroadcastChannel + легкая подготовка RTCPeerConnection
+      function setupSyncChannel() {
+        if (syncChannel) {
+          try {
+            syncChannel.close();
+          } catch (_) {}
+        }
+        if ('BroadcastChannel' in window) {
+          try {
+            syncChannel = new BroadcastChannel(`vlt3_sync_${state.roomCode}`);
+            syncChannel.onmessage = async (event) => {
+              const payload = event.data;
+              if (!payload || payload.originCode !== state.roomCode) return;
+              if (payload.type === 'encrypted_message') {
+                const text = await decryptPayload(payload.cipher);
+                const room = state.rooms[payload.roomId];
+                if (!room) return;
+                if (room.messages.some((m) => m.id === payload.msgId)) return;
+                const msg = {
+                  id: payload.msgId,
+                  senderId: payload.senderId,
+                  text,
+                  time: payload.time || formatClock(Date.now()),
+                  expiresAt: payload.expiresAt || null,
+                  reactions: []
+                };
+                room.messages.push(msg);
+                if (payload.roomId !== state.activeRoomId || document.hidden) {
+                  room.unread = (room.unread || 0) + 1;
+                }
+                persistState();
+                renderRooms();
+                if (payload.roomId === state.activeRoomId) {
+                  renderMessages(true);
+                }
+              }
+            };
+          } catch (_) {
+            syncChannel = null;
+          }
+        }
+
+        // Проверяем доступность RTCPeerConnection для P2P-готовности
+        const RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+        const infoEl = document.getElementById('channelInfoText');
+        if (RTCPeer) {
+          try {
+            if (!peerConnection) {
+              peerConnection = new RTCPeer({ iceServers: [] });
+            }
+            infoEl.textContent = `Канал: BroadcastChannel (${state.roomCode}) + WebRTC готов`;
+          } catch (_) {
+            infoEl.textContent = `Канал: BroadcastChannel (${state.roomCode}) активен`;
+          }
+        } else {
+          infoEl.textContent = `Канал: BroadcastChannel (${state.roomCode}) активен`;
+        }
+      }
+
+      async function broadcastMessage(roomId, msg) {
+        if (!syncChannel) return;
+        try {
+          const cipher = await encryptPayload(msg.text);
+          syncChannel.postMessage({
+            type: 'encrypted_message',
+            originCode: state.roomCode,
+            roomId,
+            msgId: msg.id,
+            senderId: msg.senderId,
+            time: msg.time,
+            expiresAt: msg.expiresAt,
+            cipher
+          });
+        } catch (_) {}
+      }
+
+      // Определение эффективной платформы
+      function resolvePlatform() {
+        if (state.platformMode === 'ios' || state.platformMode === 'android') {
+          return state.platformMode;
+        }
+        const ua = navigator.userAgent || '';
+        if (/android/i.test(ua)) return 'android';
+        return 'ios';
+      }
+
+      function applyVisualSettings() {
+        const root = document.documentElement;
+        const body = document.body;
+        const effectivePlatform = resolvePlatform();
+
+        body.dataset.platform = effectivePlatform;
+        body.dataset.reducedMotion = String(Boolean(state.reducedMotion));
+
+        document.getElementById('platformChip').textContent = effectivePlatform === 'ios' ? 'iOS' : 'Android';
+
+        const hintEl = document.getElementById('installHintText');
+        if (effectivePlatform === 'ios') {
+          hintEl.textContent = 'На iPhone в Safari нажмите «Поделиться» → «На экран „Домой“», чтобы запускать VLT // 3 с чёрной иконкой как отдельное приложение.';
+        } else {
+          hintEl.textContent = 'На Android в Chrome нажмите меню ⋮ → «Добавить на главный экран», чтобы закрепить VLT // 3 с плавным полноэкранным запуском.';
+        }
+
+        if (state.reducedMotion) {
+          root.style.setProperty('--motion-duration', '1ms');
+        } else if (state.motion === 'snappy') {
+          root.style.setProperty('--motion-duration', '170ms');
+          root.style.setProperty('--motion-ease', 'cubic-bezier(0.2, 0, 0, 1)');
+        } else if (state.motion === 'calm') {
+          root.style.setProperty('--motion-duration', '520ms');
+          root.style.setProperty('--motion-ease', 'cubic-bezier(0.16, 1, 0.3, 1)');
+        } else {
+          root.style.setProperty('--motion-duration', '340ms');
+          root.style.setProperty('--motion-ease', 'cubic-bezier(0.22, 1, 0.36, 1)');
+        }
+
+        root.style.setProperty('--bubble-radius', `${state.bubbleRadius}px`);
+        document.getElementById('radiusLabel').textContent = `${state.bubbleRadius}px`;
+        document.getElementById('radiusSlider').value = String(state.bubbleRadius);
+
+        const ttlObj = TTL_STEPS[state.ttlIndex] || TTL_STEPS[0];
+        document.getElementById('ttlLabel').textContent = ttlObj.label;
+
+        document.getElementById('prefCurtain').checked = Boolean(state.curtainEnabled);
+        document.getElementById('prefPin').checked = Boolean(state.pinEnabled);
+        document.getElementById('prefReducedMotion').checked = Boolean(state.reducedMotion);
+
+        document.querySelectorAll('.motion-choice').forEach((btn) => {
+          const active = btn.dataset.motion === state.motion;
+          btn.classList.toggle('border-white/30', active);
+          btn.classList.toggle('border-white/10', !active);
+        });
+
+        document.querySelectorAll('.platform-choice').forEach((btn) => {
+          const active = btn.dataset.platform === state.platformMode;
+          btn.classList.toggle('border-white/30', active);
+          btn.classList.toggle('border-white/10', !active);
+        });
+      }
+
+      // Рендер переключателя активного участника (Я / Друг 1 / Друг 2)
+      function renderActorSwitcher() {
+        const container = document.getElementById('actorSwitcher');
+        container.innerHTML = '';
+        state.members.forEach((member) => {
+          const isCurrent = member.id === state.activeActorId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-2.5 py-2 rounded-xl text-xs font-medium border tap-btn truncate ${
+            isCurrent
+              ? 'bg-slate-100 text-void-950 border-slate-100'
+              : 'bg-void-850 text-slate-300 border-white/[0.08] hover:bg-void-800'
+          }`;
+          btn.textContent = member.name;
+          btn.addEventListener('click', () => {
+            state.activeActorId = member.id;
+            persistState();
+            renderActorSwitcher();
+            renderMessages(false);
+            showToast(`Отправка от лица: ${member.name}`);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      // Рендер списка комнат и корректное отображение непрочитанных
+      function renderRooms() {
+        const container = document.getElementById('roomsContainer');
+        container.innerHTML = '';
+
+        Object.values(state.rooms).forEach((room) => {
+          const active = room.id === state.activeRoomId;
+          const last = room.messages[room.messages.length - 1];
+          const preview = last ? last.text : 'Сообщений пока нет';
+          const unreadCount = active ? 0 : (room.unread || 0);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full p-3 rounded-2xl flex items-center gap-3 text-left border tap-btn ${
+            active
+              ? 'bg-void-800 border-white/15'
+              : 'bg-transparent hover:bg-void-850/80 border-transparent'
+          }`;
+
+          btn.innerHTML = `
+            <div class="w-11 h-11 rounded-xl ${
+              active ? 'bg-slate-100 text-void-950' : 'bg-void-850 text-slate-100 border border-white/10'
+            } flex items-center justify-center text-xs font-semibold shrink-0">
+              ${escapeHtml(room.avatar)}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-medium text-white truncate">${escapeHtml(room.title)}</span>
+                <span class="text-[10px] font-mono text-slate-400 shrink-0">${last ? escapeHtml(last.time) : ''}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <p class="text-xs text-slate-400 truncate">${escapeHtml(preview)}</p>
+                ${
+                  unreadCount > 0
+                    ? `<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-void-950 text-[10px] font-semibold shrink-0">${unreadCount}</span>`
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+
+          btn.addEventListener('click', () => {
+            openRoom(room.id);
+          });
+
+          container.appendChild(btn);
+        });
+      }
+
+      function openRoom(roomId) {
+        if (!state.rooms[roomId]) return;
+        state.activeRoomId = roomId;
+        // Сбрасываем счётчик непрочитанных при входе в комнату
+        state.rooms[roomId].unread = 0;
+        persistState();
+
+        const room = state.rooms[roomId];
+        document.getElementById('roomAvatar').textContent = room.avatar;
+        document.getElementById('roomTitle').textContent = room.title;
+        document.getElementById('roomSubtitle').textContent = room.subtitle;
+        document.getElementById('roomCodePill').textContent = `КОД: ${state.roomCode}`;
+
+        renderRooms();
+        renderMessages(true);
+        syncMobilePanels(true);
+      }
+
+      function syncMobilePanels(forceChatOnMobile) {
+        const sidebar = document.getElementById('sidebarView');
+        const chat = document.getElementById('chatView');
+        if (window.innerWidth >= 768) {
+          sidebar.classList.remove('hidden');
+          chat.classList.remove('hidden');
+          chat.classList.add('flex');
+        } else if (forceChatOnMobile) {
+          sidebar.classList.add('hidden');
+          chat.classList.remove('hidden');
+          chat.classList.add('flex');
+        } else {
+          sidebar.classList.remove('hidden');
+          chat.classList.add('hidden');
+          chat.classList.remove('flex');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Рендер сообщений текущей комнаты
+      function renderMessages(animateNew) {
+        const list = document.getElementById('messagesList');
+        const room = state.rooms[state.activeRoomId];
+        if (!room) return;
+
+        const now = Date.now();
+        const activeMessages = room.messages.filter((m) => !m.expiresAt || m.expiresAt > now);
+        if (activeMessages.length !== room.messages.length) {
+          room.messages = activeMessages;
+          persistState();
+        }
+
+        list.innerHTML = '';
+
+        if (room.messages.length === 0) {
+          list.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center py-12">
+              <p class="text-sm font-medium text-slate-300">В этой комнате пока пусто</p>
+              <p class="text-xs text-slate-500 mt-1">Отправьте первое сообщение от имени ${escapeHtml(getMember(state.activeActorId).name)}</p>
+            </div>
+          `;
+          return;
+        }
+
+        room.messages.forEach((msg, idx) => {
+          const sender = getMember(msg.senderId);
+          const isMine = msg.senderId === state.activeActorId;
+          const isLast = idx === room.messages.length - 1;
+
+          const row = document.createElement('div');
+          row.className = `${animateNew && isLast ? 'msg-item' : ''} flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+
+          const meta = document.createElement('div');
+          meta.className = `flex items-center gap-1.5 mb-1 px-1 text-[11px] text-slate-400 ${isMine ? 'flex-row-reverse' : ''}`;
+          const ttlSec = msg.expiresAt ? Math.max(0, Math.ceil((msg.expiresAt - Date.now()) / 1000)) : 0;
+          meta.innerHTML = `
+            <span class="font-medium text-slate-300">${escapeHtml(sender.name)}</span>
+            <span>·</span>
+            <span class="font-mono">${escapeHtml(msg.time)}</span>
+            ${ttlSec > 0 ? `<span class="font-mono text-amber-400">· ${ttlSec}с</span>` : ''}
+          `;
+
+          const bubble = document.createElement('div');
+          bubble.style.borderRadius = 'var(--bubble-radius)';
+          bubble.className = `max-w-[84%] sm:max-w-[68%] px-4 py-2.5 text-sm leading-relaxed border cursor-pointer tap-btn ${
+            isMine
+              ? 'bg-void-750 text-white border-white/15'
+              : 'bg-void-850 text-slate-100 border-white/[0.08]'
+          }`;
+          bubble.textContent = msg.text;
+
+          bubble.addEventListener('click', () => {
+            const palette = ['🔥', '🖤', '⚡', '👍'];
+            const next = palette[(msg.reactions ? msg.reactions.length : 0) % palette.length];
+            msg.reactions = msg.reactions || [];
+            const existIdx = msg.reactions.indexOf(next);
+            if (existIdx >= 0) {
+              msg.reactions.splice(existIdx, 1);
+            } else {
+              msg.reactions.push(next);
+            }
+            persistState();
+            renderMessages(false);
+          });
+
+          row.appendChild(meta);
+          row.appendChild(bubble);
+
+          if (msg.reactions && msg.reactions.length > 0) {
+            const reactRow = document.createElement('div');
+            reactRow.className = `flex items-center gap-1 mt-1 px-1 ${isMine ? 'justify-end' : 'justify-start'}`;
+            reactRow.innerHTML = msg.reactions
+              .map((r) => `<span class="px-2 py-0.5 rounded-full bg-void-850 border border-white/10 text-xs">${escapeHtml(r)}</span>`)
+              .join('');
+            row.appendChild(reactRow);
+          }
+
+          list.appendChild(row);
+        });
+
+        list.scrollTop = list.scrollHeight;
+      }
+
+      // Добавление сообщения с поддержкой реального таймера автоудаления
+      async function pushMessage(roomId, senderId, text, shouldBroadcast) {
+        const clean = text.trim();
+        if (!clean) return;
+        const room = state.rooms[roomId];
+        if (!room) return;
+
+        const ttlObj = TTL_STEPS[state.ttlIndex] || TTL_STEPS[0];
+        const expiresAt = ttlObj.seconds > 0 ? Date.now() + ttlObj.seconds * 1000 : null;
+
+        const msg = {
+          id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          senderId,
+          text: clean,
+          time: formatClock(Date.now()),
+          expiresAt,
+          reactions: []
+        };
+
+        room.messages.push(msg);
+        if (roomId !== state.activeRoomId) {
+          room.unread = (room.unread || 0) + 1;
+        }
+        persistState();
+        renderRooms();
+        if (roomId === state.activeRoomId) {
+          renderMessages(true);
+        }
+
+        if (shouldBroadcast) {
+          await broadcastMessage(roomId, msg);
+        }
+      }
+
+      // Периодическая очистка истёкших по TTL сообщений
+      setInterval(() => {
+        const now = Date.now();
+        let changed = false;
+        Object.values(state.rooms).forEach((room) => {
+          const before = room.messages.length;
+          room.messages = room.messages.filter((m) => !m.expiresAt || m.expiresAt > now);
+          if (room.messages.length !== before) {
+            changed = true;
+          }
+        });
+        if (changed) {
+          persistState();
+          renderRooms();
+          renderMessages(false);
+        }
+      }, 1000);
+
+      // Обработчики формы отправки
+      const composerForm = document.getElementById('composerForm');
+      const composerInput = document.getElementById('composerInput');
+
+      composerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = composerInput.value.trim();
+        if (!text) return;
+        composerInput.value = '';
+        composerInput.style.height = 'auto';
+        await pushMessage(state.activeRoomId, state.activeActorId, text, true);
+      });
+
+      composerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          composerForm.dispatchEvent(new Event('submit'));
+        }
+      });
+
+      composerInput.addEventListener('input', () => {
+        composerInput.style.height = 'auto';
+        composerInput.style.height = `${Math.min(composerInput.scrollHeight, 112)}px`;
+      });
+
+      // Быстрые реакции на последнее сообщение
+      document.querySelectorAll('.quick-react').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const room = state.rooms[state.activeRoomId];
+          if (!room || room.messages.length === 0) return;
+          const last = room.messages[room.messages.length - 1];
+          last.reactions = last.reactions || [];
+          const emoji = btn.dataset.react;
+          if (!last.reactions.includes(emoji)) {
+            last.reactions.push(emoji);
+            persistState();
+            renderMessages(false);
+          }
+        });
+      });
+
+      // Тест ответа друга с индикатором печати
+      document.getElementById('simulateFriendBtn').addEventListener('click', () => {
+        const roomId = state.activeRoomId;
+        const responderId = roomId === 'dm_friend2' ? 'friend2' : (state.activeActorId === 'friend1' ? 'friend2' : 'friend1');
+        const responder = getMember(responderId);
+        const samples = [
+          'Принято. Скролл идёт ровно, интерфейс ничего не тормозит.',
+          'На связи! Если нужно, можем переключиться в личную ветку.',
+          'Проверил — всё синхронизируется быстро и чисто.'
+        ];
+        const phrase = samples[Math.floor(Math.random() * samples.length)];
+
+        const typingBar = document.getElementById('typingBar');
+        document.getElementById('typingName').textContent = responder.name;
+        typingBar.classList.remove('hidden');
+
+        setTimeout(() => {
+          typingBar.classList.add('hidden');
+          pushMessage(roomId, responderId, phrase, false);
+        }, 900);
+      });
+
+      // Переключение таймера автоудаления
+      document.getElementById('cycleTtlBtn').addEventListener('click', () => {
+        state.ttlIndex = (state.ttlIndex + 1) % TTL_STEPS.length;
+        persistState();
+        applyVisualSettings();
+        showToast(`Автоудаление: ${TTL_STEPS[state.ttlIndex].label}`);
+      });
+
+      // Мобильный возврат к списку комнат
+      document.getElementById('backToRoomsBtn').addEventListener('click', () => {
+        syncMobilePanels(false);
+      });
+
+      window.addEventListener('resize', () => {
+        syncMobilePanels(window.innerWidth < 768 && Boolean(state.activeRoomId));
+      });
+
+      // Модальное окно настроек
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+      });
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+      });
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) {
+          settingsModal.classList.add('hidden');
+          settingsModal.classList.remove('flex');
+        }
+      });
+
+      document.querySelectorAll('.motion-choice').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.motion = btn.dataset.motion;
+          persistState();
+          applyVisualSettings();
+          showToast(`Плавность: ${btn.querySelector('span').textContent}`);
+        });
+      });
+
+      document.querySelectorAll('.platform-choice').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.platformMode = btn.dataset.platform;
+          persistState();
+          applyVisualSettings();
+          showToast(`Профиль: ${btn.querySelector('span').textContent}`);
+        });
+      });
+
+      document.getElementById('radiusSlider').addEventListener('input', (e) => {
+        state.bubbleRadius = Number(e.target.value);
+        persistState();
+        applyVisualSettings();
+      });
+
+      document.getElementById('prefCurtain').addEventListener('change', (e) => {
+        state.curtainEnabled = e.target.checked;
+        persistState();
+      });
+
+      document.getElementById('prefPin').addEventListener('change', (e) => {
+        state.pinEnabled = e.target.checked;
+        persistState();
+        showToast(state.pinEnabled ? 'PIN-блокировка включена' : 'PIN-блокировка выключена');
+      });
+
+      document.getElementById('prefReducedMotion').addEventListener('change', (e) => {
+        state.reducedMotion = e.target.checked;
+        persistState();
+        applyVisualSettings();
+      });
+
+      // Модальное окно синхронизации и шифрования
+      const syncModal = document.getElementById('syncModal');
+      function openSyncModal() {
+        document.getElementById('roomCodeInput').value = state.roomCode;
+        document.getElementById('roomKeyInput').value = state.roomSecret;
+        syncModal.classList.remove('hidden');
+        syncModal.classList.add('flex');
+      }
+
+      document.getElementById('openSyncModalBtn').addEventListener('click', openSyncModal);
+      document.getElementById('brandBtn').addEventListener('click', openSyncModal);
+      document.getElementById('closeSyncModalBtn').addEventListener('click', () => {
+        syncModal.classList.add('hidden');
+        syncModal.classList.remove('flex');
+      });
+      syncModal.addEventListener('click', (e) => {
+        if (e.target === syncModal) {
+          syncModal.classList.add('hidden');
+          syncModal.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('testCryptoBtn').addEventListener('click', async () => {
+        const sample = 'VLT-TEST-OK';
+        const enc = await encryptPayload(sample);
+        const dec = await decryptPayload(enc);
+        showToast(dec === sample ? `Шифр ${enc.alg} работает корректно` : 'Ошибка проверки шифра');
+      });
+
+      document.getElementById('saveSyncBtn').addEventListener('click', () => {
+        const nextCode = document.getElementById('roomCodeInput').value.trim() || 'VLT-808';
+        const nextKey = document.getElementById('roomKeyInput').value.trim() || 'vlt-circle-key-2026';
+        state.roomCode = nextCode;
+        state.roomSecret = nextKey;
+        persistState();
+        setupSyncChannel();
+        document.getElementById('roomCodePill').textContent = `КОД: ${state.roomCode}`;
+        syncModal.classList.add('hidden');
+        syncModal.classList.remove('flex');
+        showToast('Код комнаты и ключ обновлены');
+      });
+
+      // PIN-экран блокировки
+      const lockScreen = document.getElementById('lockScreen');
+      function showLockScreen() {
+        state.pinBuffer = '';
+        updatePinVisual();
+        document.getElementById('pinMessage').textContent = '';
+        lockScreen.classList.remove('hidden');
+        lockScreen.classList.add('flex');
+      }
+
+      function hideLockScreen() {
+        lockScreen.classList.add('hidden');
+        lockScreen.classList.remove('flex');
+        state.pinBuffer = '';
+        updatePinVisual();
+      }
+
+      function updatePinVisual() {
+        const dots = document.getElementById('pinDots').children;
+        for (let i = 0; i < dots.length; i++) {
+          const filled = i < state.pinBuffer.length;
+          dots[i].classList.toggle('bg-white', filled);
+          dots[i].classList.toggle('border-white', filled);
+          dots[i].classList.toggle('scale-110', filled);
+        }
+      }
+
+      document.getElementById('lockBtn').addEventListener('click', () => {
+        state.pinEnabled = true;
+        persistState();
+        applyVisualSettings();
+        showLockScreen();
+      });
+
+      document.querySelectorAll('.pin-digit').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.pinBuffer.length >= 4) return;
+          state.pinBuffer += btn.dataset.digit;
+          updatePinVisual();
+          document.getElementById('pinMessage').textContent = '';
+
+          if (state.pinBuffer.length === 4) {
+            if (state.pinBuffer === DEFAULT_PIN) {
+              hideLockScreen();
+              showToast('Вход выполнен');
+            } else {
+              document.getElementById('pinMessage').textContent = 'Неверный код (по умолчанию 2026)';
+              setTimeout(() => {
+                state.pinBuffer = '';
+                updatePinVisual();
+              }, 260);
+            }
+          }
+        });
+      });
+
+      document.getElementById('pinClearBtn').addEventListener('click', () => {
+        state.pinBuffer = '';
+        updatePinVisual();
+        document.getElementById('pinMessage').textContent = '';
+      });
+
+      document.getElementById('pinDelBtn').addEventListener('click', () => {
+        state.pinBuffer = state.pinBuffer.slice(0, -1);
+        updatePinVisual();
+        document.getElementById('pinMessage').textContent = '';
+      });
+
+      // Шторка приватности при сворачивании вкладки
+      const curtain = document.getElementById('privacyCurtain');
+      document.addEventListener('visibilitychange', () => {
+        if (!state.curtainEnabled) return;
+        if (document.hidden) {
+          curtain.classList.remove('hidden');
+          curtain.classList.add('flex');
+        } else {
+          curtain.classList.add('hidden');
+          curtain.classList.remove('flex');
+        }
+      });
+
+      // Инициализация приложения
+      renderActorSwitcher();
+      renderRooms();
+      openRoom(state.activeRoomId || 'trio');
+      applyVisualSettings();
+      setupSyncChannel();
+      if (state.pinEnabled) {
+        showLockScreen();
+      }
+    })();
+  </script>
+</body>
+</html>
